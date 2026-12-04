@@ -3,12 +3,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'api.dart';
 
-/// google-services.json থেকে নেওয়া মান
+/// google-services.json থেকে নেওয়া মান (Spicy Admin)
 const FirebaseOptions _options = FirebaseOptions(
-  apiKey: '...',              // "current_key"
-  appId: '...',               // "mobilesdk_app_id"
-  messagingSenderId: '...',   // "project_number"
-  projectId: '...',           // "project_id"
+  apiKey: 'AIzaSyBAkTB04xP4_wTr2mbLQZNdg_WeD2ebJDo',
+  appId: '1:538118928316:android:3f3edcbc7fa8814805ddb9',
+  messagingSenderId: '538118928316',
+  projectId: 'spicy-chicken-b3d47',
+  storageBucket: 'spicy-chicken-b3d47.firebasestorage.app',
 );
 
 class Push {
