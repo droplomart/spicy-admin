@@ -1,0 +1,47 @@
+name: Build Spicy Admin APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # android ফোল্ডার GitHub নিজেই বানাবে (lib আর pubspec বদলাবে না)
+      - name: Create Android project
+        run: flutter create --org com.droplomart --project-name spicy_admin --platforms android .
+
+      - name: App name, internet permission, icon
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="Spicy Admin"/' $M
+          grep -q 'android.permission.INTERNET' $M || \
+            sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' $M
+          sudo apt-get install -y imagemagick > /dev/null
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            n=${d%%:*}; s=${d##*:}
+            convert assets/icon/icon.png -resize ${s}x${s} android/app/src/main/res/mipmap-$n/ic_launcher.png
+          done
+
+      - run: flutter pub get
+
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spicy-admin-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
