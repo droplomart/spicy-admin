@@ -70,10 +70,29 @@ class Api {
     return _send(() => http.post(uri, headers: _headers, body: jsonEncode(body)));
   }
 
-  static Future<dynamic> _send(Future<http.Response> Function() call) async {
+  // ---------- ছবি আপলোড ----------
+  static Future<dynamic> upload(String file, Map<String, String> fields, String filePath) async {
+    final req = http.MultipartRequest('POST', Uri.parse(kBaseUrl + file));
+    req.headers['Accept'] = 'application/json';
+    if (isLoggedIn) {
+      req.headers['Authorization'] = 'Bearer $_token';
+      req.headers['X-Auth-Token'] = _token!;
+    }
+    req.fields.addAll(fields);
+    req.files.add(await http.MultipartFile.fromPath('image', filePath));
+    return _send(
+      () async => http.Response.fromStream(await req.send()),
+      timeout: const Duration(seconds: 60),
+    );
+  }
+
+  static Future<dynamic> _send(
+    Future<http.Response> Function() call, {
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
     http.Response res;
     try {
-      res = await call().timeout(const Duration(seconds: 20));
+      res = await call().timeout(timeout);
     } on SocketException {
       throw ApiException('No internet connection', 0);
     } on TimeoutException {
