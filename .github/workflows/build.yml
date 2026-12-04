@@ -21,7 +21,6 @@ jobs:
           channel: stable
           cache: true
 
-      # android ফোল্ডার GitHub নিজেই বানাবে (lib আর pubspec বদলাবে না)
       - name: Create Android project
         run: flutter create --org com.droplomart --project-name spicy_admin --platforms android .
 
@@ -37,7 +36,15 @@ jobs:
             convert assets/icon/icon.png -resize ${s}x${s} android/app/src/main/res/mipmap-$n/ic_launcher.png
           done
 
-      # Lint crash করলে build আটকাবে না
+      # নোটিফিকেশনের শব্দ + চ্যানেল
+      - name: Notification sound and channel
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cp assets/sounds/new_order.wav android/app/src/main/res/raw/new_order.wav
+          cp android_extra/keep.xml android/app/src/main/res/raw/keep.xml
+          F=$(find android/app/src/main -name MainActivity.kt | head -1)
+          cp android_extra/MainActivity.kt "$F"
+
       - name: Disable release lint
         run: |
           if [ -f android/app/build.gradle.kts ]; then
@@ -47,7 +54,6 @@ jobs:
             G=android/app/build.gradle
             sed -i '0,/^android {/s//android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }/' $G
           fi
-          grep -n -A4 "^android {" $G
 
       - run: flutter pub get
 
