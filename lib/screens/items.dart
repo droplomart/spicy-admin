@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
 import '../lang.dart';
 import '../widgets.dart';
 
 // =====================================================
-// আইটেমের লিস্ট: সার্চ + ON/OFF
+// আইটেমের লিস্ট: ছবি + সার্চ + ON/OFF
 // =====================================================
 class ItemsPage extends StatefulWidget {
   const ItemsPage({super.key});
@@ -45,8 +46,8 @@ class _ItemsPageState extends State<ItemsPage> {
     } catch (_) {}
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() => _loading = true);
     try {
       final d = await Api.get('items.php', {
         'q': _q,
@@ -62,7 +63,7 @@ class _ItemsPageState extends State<ItemsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e;
+        if (!silent) _error = e;
         _loading = false;
       });
     }
@@ -72,14 +73,14 @@ class _ItemsPageState extends State<ItemsPage> {
     final id = toNum(item['id']).toInt();
     setState(() {
       _busyIds.add(id);
-      item['is_available'] = on ? 1 : 0; // সাথে সাথে বদলে দেখাবে
+      item['is_available'] = on ? 1 : 0;
     });
     try {
       await Api.post('items.php', {'action': 'toggle', 'id': id, 'is_available': on ? 1 : 0});
       if (mounted) showMsg(context, on ? 'Item is now available' : 'Item is now hidden');
     } catch (e) {
       if (!mounted) return;
-      setState(() => item['is_available'] = on ? 0 : 1); // ভুল হলে আগের অবস্থায়
+      setState(() => item['is_available'] = on ? 0 : 1);
       showMsg(context, e, error: true);
     } finally {
       if (mounted) setState(() => _busyIds.remove(id));
@@ -87,10 +88,10 @@ class _ItemsPageState extends State<ItemsPage> {
   }
 
   Future<void> _edit([Map? item]) async {
-    final changed = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => ItemEditPage(item: item, cats: _cats)),
     );
-    if (changed == true) _load();
+    _load(silent: true);
   }
 
   String _priceText(Map item) {
@@ -108,7 +109,6 @@ class _ItemsPageState extends State<ItemsPage> {
       ),
       body: Column(
         children: [
-          // ---------- সার্চ ----------
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
             child: TextField(
@@ -134,7 +134,6 @@ class _ItemsPageState extends State<ItemsPage> {
               ),
             ),
           ),
-          // ---------- ক্যাটাগরি + ON/OFF ফিল্টার ----------
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
@@ -175,7 +174,6 @@ class _ItemsPageState extends State<ItemsPage> {
             ),
           ),
           const SizedBox(height: 6),
-          // ---------- লিস্ট ----------
           Expanded(
             child: _loading
                 ? const Loading()
@@ -196,16 +194,8 @@ class _ItemsPageState extends State<ItemsPage> {
                                 return ListTile(
                                   onTap: () => _edit(it),
                                   tileColor: on ? null : Colors.grey.shade200,
-                                  leading: CircleAvatar(
-                                    backgroundColor: on ? kRed : Colors.grey,
-                                    child: Text(
-                                      '${it['serial_no']}',
-                                      style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                  leading: ItemThumb(item: it, on: on),
                                   title: Text(
                                     Lang.I.pick(it),
                                     style: TextStyle(
@@ -234,8 +224,66 @@ class _ItemsPageState extends State<ItemsPage> {
   }
 }
 
+/// ছোট ছবি + কোণে সিরিয়াল নম্বর
+class ItemThumb extends StatelessWidget {
+  final Map item;
+  final bool on;
+  final double size;
+  const ItemThumb({super.key, required this.item, this.on = true, this.size = 58});
+
+  @override
+  Widget build(BuildContext context) {
+    final img = item['image'];
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              width: size,
+              height: size,
+              color: Colors.grey.shade200,
+              child: img == null
+                  ? const Icon(Icons.fastfood, color: Colors.grey)
+                  : Opacity(
+                      opacity: on ? 1 : 0.4,
+                      child: Image.network(
+                        '$img',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            const Icon(Icons.broken_image, color: Colors.grey),
+                      ),
+                    ),
+            ),
+          ),
+          PositionedDirectional(
+            start: 0,
+            top: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: on ? kRed : Colors.grey,
+                borderRadius: const BorderRadiusDirectional.only(
+                  topStart: Radius.circular(10),
+                  bottomEnd: Radius.circular(8),
+                ),
+              ),
+              child: Text(
+                '${item['serial_no']}',
+                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // =====================================================
-// আইটেম যোগ / এডিট (নাম, দাম, সাইজ)
+// আইটেম যোগ / এডিট (ছবি, নাম, দাম, সাইজ)
 // =====================================================
 class ItemEditPage extends StatefulWidget {
   final Map? item;
@@ -265,6 +313,8 @@ class _ItemEditPageState extends State<ItemEditPage> {
   late int _catId;
   final List<_VarRow> _vars = [];
   bool _busy = false;
+  bool _uploading = false;
+  String? _image;
 
   bool get _isNew => widget.item == null;
 
@@ -277,6 +327,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
     _nameAr = TextEditingController(text: it['name_ar']?.toString() ?? '');
     _desc = TextEditingController(text: it['description']?.toString() ?? '');
     _price = TextEditingController(text: it['price'] != null ? '${toNum(it['price'])}' : '');
+    _image = it['image']?.toString();
     _catId = it['category_id'] != null
         ? toNum(it['category_id']).toInt()
         : toNum(widget.cats.first['id']).toInt();
@@ -285,10 +336,114 @@ class _ItemEditPageState extends State<ItemEditPage> {
     }
   }
 
+  // ---------- ছবি ----------
+  Future<void> _pickImage(ImageSource source) async {
+    final x = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1200,
+      imageQuality: 85,
+    );
+    if (x == null) return;
+    setState(() => _uploading = true);
+    try {
+      final d = await Api.upload(
+        'upload.php',
+        {'type': 'item', 'id': '${widget.item!['id']}'},
+        x.path,
+      );
+      if (!mounted) return;
+      setState(() => _image = d['image']?.toString());
+      showMsg(context, 'Image uploaded');
+    } catch (e) {
+      if (mounted) showMsg(context, e, error: true);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _removeImage() async {
+    if (!await confirm(context, tr('Remove photo'))) return;
+    setState(() => _uploading = true);
+    try {
+      await Api.post('upload.php', {'type': 'item', 'id': widget.item!['id'], 'remove': 1});
+      if (mounted) setState(() => _image = null);
+    } catch (e) {
+      if (mounted) showMsg(context, e, error: true);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Widget _imageBox() {
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            height: 190,
+            width: double.infinity,
+            color: Colors.grey.shade200,
+            child: _uploading
+                ? const Loading()
+                : _image == null
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.add_a_photo_outlined, size: 48, color: Colors.grey),
+                          const SizedBox(height: 6),
+                          Text(
+                            _isNew ? tr('Save first, then add a photo') : tr('No photo'),
+                            style: const TextStyle(color: Colors.grey),
+                          ),
+                        ],
+                      )
+                    : Image.network(
+                        _image!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            const Icon(Icons.broken_image, size: 48, color: Colors.grey),
+                      ),
+          ),
+        ),
+        if (!_isNew)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _uploading ? null : () => _pickImage(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(tr('Gallery')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _uploading ? null : () => _pickImage(ImageSource.camera),
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: Text(tr('Camera')),
+                  ),
+                ),
+                if (_image != null) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed: _uploading ? null : _removeImage,
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ---------- সেভ / মোছা ----------
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
-      await Api.post('items.php', {
+      final d = await Api.post('items.php', {
         'action': 'save',
         if (!_isNew) 'id': widget.item!['id'],
         'serial_no': _serial.text.trim(),
@@ -303,7 +458,15 @@ class _ItemEditPageState extends State<ItemEditPage> {
             {'name_en': v.en.text.trim(), 'name_ar': v.ar.text.trim(), 'price': v.price.text.trim()},
         ],
       });
-      if (mounted) Navigator.pop(context, true);
+      if (!mounted) return;
+      if (_isNew) {
+        // নতুন আইটেম সেভ হলে এডিট পাতায় খুলবে, যাতে ছবি দেওয়া যায়
+        Navigator.of(context).pushReplacement(MaterialPageRoute(
+          builder: (_) => ItemEditPage(item: d as Map, cats: widget.cats),
+        ));
+      } else {
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       if (mounted) showMsg(context, e, error: true);
     } finally {
@@ -337,6 +500,8 @@ class _ItemEditPageState extends State<ItemEditPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _imageBox(),
+          const SizedBox(height: 16),
           Row(
             children: [
               SizedBox(
