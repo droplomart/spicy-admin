@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
+import 'push.dart';
 import 'lang.dart';
 import 'widgets.dart';
 import 'screens/login.dart';
@@ -21,6 +22,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Lang.I.load();
   await Api.load();
+  await Push.init();
 
   // অন্য ফোনে লগইন হলে এই ফোন লগইন পেজে ফিরবে
   Api.onUnauthorized = () {
@@ -86,8 +88,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    // এই ফোনে নোটিফিকেশন চালু (অ্যাপ বন্ধ থাকলেও অর্ডারের শব্দ)
+    Push.register();
     _check();
-    // প্রতি ১০ সেকেন্ডে নতুন অর্ডার চেক
+    // প্রতি ১০ সেকেন্ডে নতুন অর্ডার চেক (অ্যাপ খোলা থাকলে)
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _check());
   }
 
@@ -137,6 +141,8 @@ class _HomeShellState extends State<HomeShell> {
 
   Future<void> _logout() async {
     if (!await confirm(context, tr('logout'))) return;
+    // এই ফোনে আর নোটিফিকেশন যাবে না
+    await Push.unregister();
     await Api.logout();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
