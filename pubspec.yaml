@@ -1,7 +1,7 @@
 name: spicy_admin
 description: Spicy Chicken - Admin App
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.1.0+3
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -15,7 +15,10 @@ dependencies:
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.0
   audioplayers: ^6.1.0
-  image_picker: ^1.1.2 
+  image_picker: ^1.1.2
+  print_bluetooth_thermal: ^1.1.0
+  permission_handler: ^11.3.1
+  wakelock_plus: ^1.2.8
   firebase_core: ^3.6.0
   firebase_messaging: ^15.1.3
 

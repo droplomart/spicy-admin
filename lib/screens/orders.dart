@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../lang.dart';
 import '../widgets.dart';
+import 'printer_page.dart';
 
 // =====================================================
 // অর্ডারের লিস্ট
@@ -449,7 +450,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   Widget build(BuildContext context) {
     final o = _o;
     return Scaffold(
-      appBar: AppBar(title: Text(o == null ? tr('order') : '#${o['order_no']}')),
+      appBar: AppBar(
+        title: Text(o == null ? tr('order') : '#${o['order_no']}'),
+        actions: [if (o != null) PrintButton(order: o)],
+      ),
       body: o == null
           ? (_error != null ? ErrorView(error: _error!, onRetry: _load) : const Loading())
           : RefreshIndicator(

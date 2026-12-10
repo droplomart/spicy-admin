@@ -57,6 +57,15 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Bluetooth printer permissions
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          for p in BLUETOOTH BLUETOOTH_ADMIN BLUETOOTH_CONNECT BLUETOOTH_SCAN ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION WAKE_LOCK; do
+            grep -q "android.permission.$p\"" $M || \
+              sed -i "s#<application#<uses-permission android:name=\"android.permission.$p\"/>\n    <application#" $M
+          done
+          grep -c BLUETOOTH $M
+
       - run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4

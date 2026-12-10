@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
+import 'printer_service.dart';
 import 'push.dart';
 import 'lang.dart';
 import 'widgets.dart';
@@ -15,6 +16,7 @@ import 'screens/items.dart';
 import 'screens/riders.dart';
 import 'screens/categories.dart';
 import 'screens/settings.dart';
+import 'screens/printer_page.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 
@@ -23,6 +25,7 @@ Future<void> main() async {
   await Lang.I.load();
   await Api.load();
   await Push.init();
+  await PrinterService.I.load();
 
   // অন্য ফোনে লগইন হলে এই ফোন লগইন পেজে ফিরবে
   Api.onUnauthorized = () {
@@ -75,7 +78,7 @@ class _HomeShellState extends State<HomeShell> {
   Timer? _timer;
   final AudioPlayer _player = AudioPlayer();
 
-  static const _titles = ['dashboard', 'orders', 'items', 'riders', 'categories', 'settings'];
+  static const _titles = ['dashboard', 'orders', 'items', 'riders', 'categories', 'settings', 'Printer'];
   static const _icons = [
     Icons.dashboard_outlined,
     Icons.receipt_long_outlined,
@@ -83,6 +86,7 @@ class _HomeShellState extends State<HomeShell> {
     Icons.delivery_dining,
     Icons.category_outlined,
     Icons.settings_outlined,
+    Icons.print_outlined,
   ];
 
   @override
@@ -115,6 +119,7 @@ class _HomeShellState extends State<HomeShell> {
 
       setState(() => _pending = count);
       if (ring) _alert();
+      PrinterService.I.autoRun();
     } catch (_) {
       // ইন্টারনেট না থাকলে চুপচাপ পরেরবার চেষ্টা করবে
     }
@@ -163,6 +168,8 @@ class _HomeShellState extends State<HomeShell> {
         return const CategoriesPage();
       case 5:
         return const SettingsPage();
+      case 6:
+        return const PrinterPage();
       default:
         return DashboardPage(onOpenOrders: () => _go(1));
     }
@@ -174,6 +181,7 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         title: Text(tr(_titles[_index])),
         actions: [
+          PrinterIcon(onTap: () => _go(6)),
           IconButton(
             tooltip: tr('orders'),
             onPressed: () => _go(1),
